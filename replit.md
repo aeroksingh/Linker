@@ -1,20 +1,23 @@
-# [Project name]
+# Snip — URL Shortener
 
-_Replace the heading above with the project's name, and this line with one sentence describing what this app does for users._
+A production-ready URL shortener with JWT auth, click analytics, QR codes, URL expiration, and role-based access control.
 
 ## Run & Operate
 
-- `pnpm --filter @workspace/api-server run dev` — run the API server (port 5000)
+- `pnpm --filter @workspace/api-server run dev` — run the API server (port 8080)
+- `pnpm --filter @workspace/url-shortener run dev` — run the React frontend
 - `pnpm run typecheck` — full typecheck across all packages
 - `pnpm run build` — typecheck + build all packages
 - `pnpm --filter @workspace/api-spec run codegen` — regenerate API hooks and Zod schemas from the OpenAPI spec
 - `pnpm --filter @workspace/db run push` — push DB schema changes (dev only)
 - Required env: `DATABASE_URL` — Postgres connection string
+- Optional env: `JWT_SECRET` — override default JWT secret in production
 
 ## Stack
 
 - pnpm workspaces, Node.js 24, TypeScript 5.9
-- API: Express 5
+- Frontend: React + Vite, TailwindCSS, Recharts, Framer Motion, React Query
+- API: Express 5 with rate limiting, CORS, JWT auth
 - DB: PostgreSQL + Drizzle ORM
 - Validation: Zod (`zod/v4`), `drizzle-zod`
 - API codegen: Orval (from OpenAPI spec)
@@ -22,15 +25,32 @@ _Replace the heading above with the project's name, and this line with one sente
 
 ## Where things live
 
-_Populate as you build — short repo map plus pointers to the source-of-truth file for DB schema, API contracts, theme files, etc._
+- `lib/api-spec/openapi.yaml` — API contract (source of truth)
+- `lib/db/src/schema/` — Drizzle schema: users, urls, clicks
+- `artifacts/api-server/src/routes/` — Express route handlers
+- `artifacts/api-server/src/lib/` — auth (JWT), shortcode, utilities
+- `artifacts/url-shortener/src/` — React frontend
 
 ## Architecture decisions
 
-_Populate as you build — non-obvious choices a reader couldn't infer from the code (3-5 bullets)._
+- JWT stored in localStorage (key: `snip_token`), sent as Bearer header on all API calls
+- Short codes are 7-char alphanumeric random strings; custom aliases validated to `[a-zA-Z0-9_-]{1,50}`
+- Clicks recorded asynchronously to avoid adding latency to redirects
+- Rate limiting: 20 req/15min on auth, 100 req/15min on API, 200 req/min on redirect
+- `/r/:shortCode` is the redirect path, exposed via the API server alongside `/api`
 
 ## Product
 
-_Describe the high-level user-facing capabilities of this app once they exist._
+- Public landing page with instant URL shortening (no login required for demo)
+- Dashboard with stats overview, click charts, top URLs
+- URL manager: create with custom alias/expiry/title, toggle active/inactive, copy, view QR code
+- Per-URL analytics: device breakdown, referrer chart, location list, clicks over time
+- Admin panel (role=admin only): global stats + user list
+
+## Demo accounts (password: `demo123`)
+
+- `admin@snip.io` — admin role
+- `demo@snip.io` — regular user
 
 ## User preferences
 
@@ -38,7 +58,9 @@ _Populate as you build — explicit user instructions worth remembering across s
 
 ## Gotchas
 
-_Populate as you build — sharp edges, "always run X before Y" rules._
+- Always run `pnpm run typecheck:libs` after editing `lib/db/src/schema/` before typechecking artifact packages
+- After OpenAPI spec changes, run codegen before starting any frontend work
+- The API server serves both `/api` and `/r` paths (redirect handler) — both are listed in `artifact.toml`
 
 ## Pointers
 

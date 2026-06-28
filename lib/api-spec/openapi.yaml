@@ -1,22 +1,29 @@
 openapi: 3.1.0
 info:
-  # Do not change the title, if the title changes, the import paths will be broken
   title: Api
   version: 0.1.0
-  description: API specification
+  description: URL Shortener API
 servers:
   - url: /api
     description: Base API path
 tags:
   - name: health
     description: Health operations
+  - name: auth
+    description: Authentication operations
+  - name: urls
+    description: URL management
+  - name: analytics
+    description: Analytics operations
+  - name: admin
+    description: Admin operations
+
 paths:
   /healthz:
     get:
       operationId: healthCheck
       tags: [health]
       summary: Health check
-      description: Returns server health status
       responses:
         "200":
           description: Healthy
@@ -24,7 +31,318 @@ paths:
             application/json:
               schema:
                 $ref: "#/components/schemas/HealthStatus"
+
+  /auth/register:
+    post:
+      operationId: register
+      tags: [auth]
+      summary: Register a new user
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/RegisterInput"
+      responses:
+        "201":
+          description: Registered
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/AuthResponse"
+        "409":
+          description: Email already in use
+
+  /auth/login:
+    post:
+      operationId: login
+      tags: [auth]
+      summary: Login
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/LoginInput"
+      responses:
+        "200":
+          description: Logged in
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/AuthResponse"
+        "401":
+          description: Invalid credentials
+
+  /auth/me:
+    get:
+      operationId: getMe
+      tags: [auth]
+      summary: Get current user
+      security:
+        - bearerAuth: []
+      responses:
+        "200":
+          description: Current user
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/User"
+
+  /urls:
+    get:
+      operationId: listUrls
+      tags: [urls]
+      summary: List user's shortened URLs
+      security:
+        - bearerAuth: []
+      parameters:
+        - name: page
+          in: query
+          schema:
+            type: integer
+            default: 1
+        - name: limit
+          in: query
+          schema:
+            type: integer
+            default: 20
+        - name: search
+          in: query
+          schema:
+            type: ["string", "null"]
+      responses:
+        "200":
+          description: List of URLs
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/UrlListResponse"
+    post:
+      operationId: createUrl
+      tags: [urls]
+      summary: Create a shortened URL
+      security:
+        - bearerAuth: []
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/UrlInput"
+      responses:
+        "201":
+          description: Created
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Url"
+        "409":
+          description: Custom alias already taken
+
+  /urls/{id}:
+    get:
+      operationId: getUrl
+      tags: [urls]
+      summary: Get a URL by ID
+      security:
+        - bearerAuth: []
+      parameters:
+        - name: id
+          in: path
+          required: true
+          schema:
+            type: integer
+      responses:
+        "200":
+          description: URL details
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Url"
+    patch:
+      operationId: updateUrl
+      tags: [urls]
+      summary: Update a URL
+      security:
+        - bearerAuth: []
+      parameters:
+        - name: id
+          in: path
+          required: true
+          schema:
+            type: integer
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/UrlUpdate"
+      responses:
+        "200":
+          description: Updated
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Url"
+    delete:
+      operationId: deleteUrl
+      tags: [urls]
+      summary: Delete a URL
+      security:
+        - bearerAuth: []
+      parameters:
+        - name: id
+          in: path
+          required: true
+          schema:
+            type: integer
+      responses:
+        "204":
+          description: Deleted
+
+  /urls/{id}/qr:
+    get:
+      operationId: getQrCode
+      tags: [urls]
+      summary: Get QR code for a URL
+      security:
+        - bearerAuth: []
+      parameters:
+        - name: id
+          in: path
+          required: true
+          schema:
+            type: integer
+      responses:
+        "200":
+          description: QR code data
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/QrCodeResponse"
+
+  /urls/{id}/analytics:
+    get:
+      operationId: getUrlAnalytics
+      tags: [analytics]
+      summary: Get analytics for a specific URL
+      security:
+        - bearerAuth: []
+      parameters:
+        - name: id
+          in: path
+          required: true
+          schema:
+            type: integer
+      responses:
+        "200":
+          description: Analytics data
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/UrlAnalytics"
+
+  /analytics/dashboard:
+    get:
+      operationId: getDashboardStats
+      tags: [analytics]
+      summary: Get dashboard summary stats
+      security:
+        - bearerAuth: []
+      responses:
+        "200":
+          description: Dashboard stats
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/DashboardStats"
+
+  /analytics/clicks-over-time:
+    get:
+      operationId: getClicksOverTime
+      tags: [analytics]
+      summary: Get click volume over time
+      security:
+        - bearerAuth: []
+      parameters:
+        - name: days
+          in: query
+          schema:
+            type: integer
+            default: 30
+      responses:
+        "200":
+          description: Click time series
+          content:
+            application/json:
+              schema:
+                type: array
+                items:
+                  $ref: "#/components/schemas/ClickDataPoint"
+
+  /analytics/top-urls:
+    get:
+      operationId: getTopUrls
+      tags: [analytics]
+      summary: Get top performing URLs
+      security:
+        - bearerAuth: []
+      parameters:
+        - name: limit
+          in: query
+          schema:
+            type: integer
+            default: 5
+      responses:
+        "200":
+          description: Top URLs
+          content:
+            application/json:
+              schema:
+                type: array
+                items:
+                  $ref: "#/components/schemas/TopUrl"
+
+  /admin/users:
+    get:
+      operationId: listUsers
+      tags: [admin]
+      summary: List all users (admin only)
+      security:
+        - bearerAuth: []
+      responses:
+        "200":
+          description: All users
+          content:
+            application/json:
+              schema:
+                type: array
+                items:
+                  $ref: "#/components/schemas/User"
+
+  /admin/stats:
+    get:
+      operationId: getAdminStats
+      tags: [admin]
+      summary: Get global platform statistics (admin only)
+      security:
+        - bearerAuth: []
+      responses:
+        "200":
+          description: Admin stats
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/AdminStats"
+
 components:
+  securitySchemes:
+    bearerAuth:
+      type: http
+      scheme: bearer
+      bearerFormat: JWT
+
   schemas:
     HealthStatus:
       type: object
@@ -34,3 +352,243 @@ components:
       required:
         - status
 
+    RegisterInput:
+      type: object
+      required: [name, email, password]
+      properties:
+        name:
+          type: string
+          minLength: 1
+        email:
+          type: string
+          format: email
+        password:
+          type: string
+          minLength: 8
+
+    LoginInput:
+      type: object
+      required: [email, password]
+      properties:
+        email:
+          type: string
+          format: email
+        password:
+          type: string
+
+    AuthResponse:
+      type: object
+      required: [token, user]
+      properties:
+        token:
+          type: string
+        user:
+          $ref: "#/components/schemas/User"
+
+    User:
+      type: object
+      required: [id, name, email, role, createdAt]
+      properties:
+        id:
+          type: integer
+        name:
+          type: string
+        email:
+          type: string
+        role:
+          type: string
+          enum: [user, admin]
+        createdAt:
+          type: string
+          format: date-time
+
+    UrlInput:
+      type: object
+      required: [originalUrl]
+      properties:
+        originalUrl:
+          type: string
+          format: uri
+        customAlias:
+          type: ["string", "null"]
+        expiresAt:
+          type: ["string", "null"]
+          format: date-time
+        title:
+          type: ["string", "null"]
+
+    UrlUpdate:
+      type: object
+      properties:
+        title:
+          type: ["string", "null"]
+        expiresAt:
+          type: ["string", "null"]
+          format: date-time
+        isActive:
+          type: ["boolean", "null"]
+
+    Url:
+      type: object
+      required: [id, shortCode, originalUrl, shortUrl, clicks, isActive, createdAt]
+      properties:
+        id:
+          type: integer
+        shortCode:
+          type: string
+        originalUrl:
+          type: string
+        shortUrl:
+          type: string
+        title:
+          type: ["string", "null"]
+        clicks:
+          type: integer
+        isActive:
+          type: boolean
+        expiresAt:
+          type: ["string", "null"]
+          format: date-time
+        createdAt:
+          type: string
+          format: date-time
+
+    UrlListResponse:
+      type: object
+      required: [urls, total, page, limit]
+      properties:
+        urls:
+          type: array
+          items:
+            $ref: "#/components/schemas/Url"
+        total:
+          type: integer
+        page:
+          type: integer
+        limit:
+          type: integer
+
+    QrCodeResponse:
+      type: object
+      required: [dataUrl, shortUrl]
+      properties:
+        dataUrl:
+          type: string
+        shortUrl:
+          type: string
+
+    ClickDataPoint:
+      type: object
+      required: [date, clicks]
+      properties:
+        date:
+          type: string
+        clicks:
+          type: integer
+
+    DeviceBreakdown:
+      type: object
+      required: [device, count, percentage]
+      properties:
+        device:
+          type: string
+        count:
+          type: integer
+        percentage:
+          type: number
+
+    ReferrerBreakdown:
+      type: object
+      required: [referrer, count, percentage]
+      properties:
+        referrer:
+          type: string
+        count:
+          type: integer
+        percentage:
+          type: number
+
+    LocationBreakdown:
+      type: object
+      required: [country, count, percentage]
+      properties:
+        country:
+          type: string
+        count:
+          type: integer
+        percentage:
+          type: number
+
+    UrlAnalytics:
+      type: object
+      required: [totalClicks, clicksOverTime, devices, referrers, locations]
+      properties:
+        totalClicks:
+          type: integer
+        clicksOverTime:
+          type: array
+          items:
+            $ref: "#/components/schemas/ClickDataPoint"
+        devices:
+          type: array
+          items:
+            $ref: "#/components/schemas/DeviceBreakdown"
+        referrers:
+          type: array
+          items:
+            $ref: "#/components/schemas/ReferrerBreakdown"
+        locations:
+          type: array
+          items:
+            $ref: "#/components/schemas/LocationBreakdown"
+
+    DashboardStats:
+      type: object
+      required: [totalUrls, totalClicks, activeUrls, clicksToday]
+      properties:
+        totalUrls:
+          type: integer
+        totalClicks:
+          type: integer
+        activeUrls:
+          type: integer
+        clicksToday:
+          type: integer
+        clicksThisWeek:
+          type: integer
+        clicksThisMonth:
+          type: integer
+        avgClicksPerUrl:
+          type: number
+
+    TopUrl:
+      type: object
+      required: [id, shortCode, shortUrl, originalUrl, clicks, title]
+      properties:
+        id:
+          type: integer
+        shortCode:
+          type: string
+        shortUrl:
+          type: string
+        originalUrl:
+          type: string
+        title:
+          type: ["string", "null"]
+        clicks:
+          type: integer
+
+    AdminStats:
+      type: object
+      required: [totalUsers, totalUrls, totalClicks, urlsCreatedToday, newUsersToday]
+      properties:
+        totalUsers:
+          type: integer
+        totalUrls:
+          type: integer
+        totalClicks:
+          type: integer
+        urlsCreatedToday:
+          type: integer
+        newUsersToday:
+          type: integer
