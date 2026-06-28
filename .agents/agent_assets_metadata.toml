@@ -1,0 +1,8 @@
+uploads = []
+generated = []
+
+[[outputs]]
+id = "H7DEqwuKV2XDFrUATSjfN"
+uri = "file://snip-architecture.md"
+type = "text"
+title = "Snip — Architecture & Technical Reference"
